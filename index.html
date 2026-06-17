@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>칵테일 바 관리 시스템</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #e74c3c;
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+        }
+        body { font-family: 'Malgun Gothic', sans-serif; background-color: var(--bg-color); margin: 0; padding: 20px; color: #333; }
+        h1, h2, h3 { color: var(--primary-color); }
+        button { cursor: pointer; padding: 8px 15px; border: none; border-radius: 4px; background-color: var(--primary-color); color: white; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+        input, select, textarea { padding: 8px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .container { max-width: 1000px; margin: 0 auto; background: var(--card-bg); padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .page { display: none; }
+        .active { display: block; }
+        .tab-menu { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #ddd; padding-bottom: 10px; overflow-x: auto; }
+        .tab-btn { background: #eee; color: #333; }
+        .tab-btn.active { background: var(--primary-color); color: white; }
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; margin-top: 15px; }
+        .card { border: 1px solid #ddd; padding: 15px; border-radius: 6px; background: #fff; position: relative; }
+        .badge { display: inline-block; padding: 3px 7px; font-size: 12px; border-radius: 3px; margin-right: 5px; margin-bottom: 5px; color: white; }
+        .badge-sig { background: #f1c40f; color: #000; font-weight: bold; }
+        .badge-soldout { background: #7f8c8d; }
+        .badge-info { background: #3498db; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .form-group { display: flex; flex-direction: column; margin-bottom: 10px; }
+        .recipe-box { background: #f1f2f6; padding: 10px; border-radius: 4px; font-size: 14px; white-space: pre-wrap; margin-top: 5px; }
+        
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 8px; background: #f9f9f9; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin: 5px 0; }
+        .checkbox-label { display: flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; padding: 3px 6px; border-radius: 3px; }
+        .checkbox-label:hover { background: #eee; }
+        .filter-section { background:#f1f2f6; padding:15px; border-radius:6px; margin-bottom: 20px; }
+        .filter-title { font-weight: bold; margin-bottom: 5px; color: var(--primary-color); font-size: 14px; }
+        
+        .stock-sub-tab { display: flex; gap: 5px; margin-bottom: 15px; background: #f1f2f6; padding: 5px; border-radius: 4px; }
+        .stock-sub-btn { background: transparent; color: #555; padding: 6px 12px; font-size: 13px; }
+        .stock-sub-btn.active { background: #fff; color: var(--primary-color); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        .stock-count-input { width: 60px; text-align: center; padding: 5px; margin: 0 3px; border: 1px solid #ccc; border-radius: 4px; font-weight: bold; }
+        .stock-count-input::-webkit-outer-spin-button,
+        .stock-count-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="page-gate" class="page active" style="text-align: center; padding: 50px 0;">
+        <h1>🍸 칵테일 바 연동 시스템</h1>
+        <p>원하시는 모드를 선택해주세요.</p>
+        <div style="margin-top: 30px;">
+            <button onclick="switchPage('page-owner-login')" style="font-size: 18px; padding: 15px 40px; margin: 10px;">점주용</button>
+            <button onclick="switchPage('page-customer-login')" style="font-size: 18px; padding: 15px 40px; margin: 10px; background-color: #27ae60;">손님용</button>
+        </div>
+    </div>
+
+    <div id="page-owner-login" class="page">
+        <h2>점주 로그인 및 매장 등록</h2>
+        <div class="form-group">
+            <label>매장명</label><input type="text" id="owner-store-name" placeholder="매장명을 입력하세요">
+            <label>비밀번호</label><input type="password" id="owner-store-pw" placeholder="비밀번호를 입력하세요">
+        </div>
+        <button onclick="loginOwner()">매장 접속 / 등록</button>
+        <button onclick="switchPage('page-gate')" style="background:#7f8c8d;">뒤로가기</button>
+    </div>
+
+    <div id="page-owner-main" class="page">
+        <div class="flex-between">
+            <h2 id="owner-title">매장 관리 모드</h2>
+            <button onclick="logout()" style="background:#7f8c8d;">로그아웃</button>
+        </div>
+        
+        <div class="tab-menu">
+            <button class="tab-btn active" onclick="switchTab('owner', 'o-tab-menu')">전체 메뉴 제어</button>
+            <button class="tab-btn" onclick="switchTab('owner', 'o-tab-stock')">재고 관리</button>
+            <button class="tab-btn" onclick="switchTab('owner', 'o-tab-sig')">시그니처 지정</button>
+            <button class="tab-btn" onclick="switchTab('owner', 'o-tab-best')">베스트 순위 지정</button>
+            <button class="tab-btn" onclick="switchTab('owner', 'o-tab-recipe')">레시피 검색</button>
+        </div>
+
+        <div id="o-tab-menu" class="owner-tab">
+            <h3 id="form-action-title">새 칵테일 메뉴 추가</h3>
+            <div style="display:flex; flex-direction:column; gap: 10px;">
+                <input type="text" id="m-name" placeholder="메뉴 이름 (직접 입력)">
+                
+                <div>
+                    <div class="filter-title">맛 선택 (복수 선택 가능)</div>
+                    <div class="checkbox-group" id="m-taste-group"></div>
+                </div>
+
+                <div>
+                    <div class="filter-title">도수 선택 (복수 선택 가능)</div>
+                    <div class="checkbox-group" id="m-alcohol-group"></div>
+                </div>
+
+                <div>
+                    <div class="filter-title">기주 선택 (복수 선택 가능)</div>
+                    <div class="checkbox-group" id="m-base-group"></div>
+                </div>
+
+                <div>
+                    <select id="m-carbo">
+                        <option value="유">탄산: 유</option><option value="무">탄산: 무</option>
+                    </select>
+                </div>
+
+                <textarea id="m-recipe-ingredients" placeholder="들어가는 부재료 목록 (쉼표 , 로 구분해서 적어주세요. 예: 레몬즙, 토닉워터)"></textarea>
+                <textarea id="m-recipe-detail" placeholder="만드는 법을 입력하세요"></textarea>
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button id="btn-submit-menu" onclick="handleSubmitMenu()" style="flex: 4; background-color: #2c3e50;">메뉴 추가하기</button>
+                <button id="btn-cancel-edit" onclick="cancelEditMode()" style="flex: 1; background: #7f8c8d; display: none;">수정 취소</button>
+            </div>
+
+            <h3>현재 등록된 메뉴 목록</h3>
+            <div id="owner-menu-list" class="menu-grid"></div>
+        </div>
+
+        <div id="o-tab-stock" class="owner-tab" style="display:none;">
+            <h3>재고 관리</h3>
+            <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap: wrap;">
+                <select id="s-category" style="flex: 1; min-width: 120px;">
+                    <option value="술">술 / 기주</option>
+                    <option value="과일">생과일 / 주스</option>
+                    <option value="이외">이외 부재료</option>
+                </select>
+                <input type="text" id="s-name" placeholder="재료 이름 입력" style="flex:3; min-width: 200px;">
+                <input type="number" id="s-count" value="0" style="flex:1; min-width: 70px;">
+                <button onclick="addStock()">재료 추가</button>
+            </div>
+
+            <div class="stock-sub-tab">
+                <button class="stock-sub-btn active" onclick="switchStockCategory('전체')">전체보기</button>
+                <button class="stock-sub-btn" onclick="switchStockCategory('술')">🍾 술 / 기주</button>
+                <button class="stock-sub-btn" onclick="switchStockCategory('과일')">🍋 생과일 / 주스</button>
+                <button class="stock-sub-btn" onclick="switchStockCategory('이외')">📦 이외 부재료</button>
+            </div>
+
+            <table style="width:100%; border-collapse: collapse; text-align: left;">
+                <thead>
+                    <tr style="background:#eee;">
+                        <th style="padding:10px;">분류</th>
+                        <th style="padding:10px;">재료명</th>
+                        <th style="padding:10px;">재고 수량</th>
+                        <th style="padding:10px; text-align: center;">품절 및 삭제 제어</th>
+                    </tr>
+                </thead>
+                <tbody id="owner-stock-list"></tbody>
+            </table>
+        </div>
+
+        <div id="o-tab-sig" class="owner-tab" style="display:none;">
+            <h3>시그니처 메뉴 지정 (체크 시 자동 최상단 정렬 및 표기)</h3>
+            <div id="owner-sig-list" class="menu-grid"></div>
+        </div>
+
+        <div id="o-tab-best" class="owner-tab" style="display:none;">
+            <h3>베스트 순위 지정 (1위 ~ 10위)</h3>
+            <div id="owner-best-container"></div>
+        </div>
+
+        <div id="o-tab-recipe" class="owner-tab" style="display:none;">
+            <h3>레시피 검색</h3>
+            <input type="text" id="recipe-search" placeholder="칵테일 이름을 입력하세요" oninput="searchRecipe()" style="width:100%; margin-bottom:15px;">
+            <div id="owner-recipe-results" class="menu-grid"></div>
+        </div>
+    </div>
+
+    <div id="page-customer-login" class="page">
+        <h2>손님용 매장 접속</h2>
+        <div class="form-group">
+            <label>방문하신 매장명</label><input type="text" id="cust-store-name" placeholder="매장명을 정확히 입력하세요">
+            <label>매장 비밀번호</label><input type="password" id="cust-store-pw" placeholder="비밀번호를 입력하세요">
+        </div>
+        <button onclick="loginCustomer()" style="background-color: #27ae60;">매장 입장하기</button>
+        <button onclick="switchPage('page-gate')" style="background:#7f8c8d;">뒤로가기</button>
+    </div>
+
+    <div id="page-customer-main" class="page">
+        <div class="flex-between">
+            <h2 id="customer-title">Welcome</h2>
+            <button onclick="logout()" style="background:#7f8c8d;">나가기</button>
+        </div>
+
+        <div class="tab-menu">
+            <button class="tab-btn active" onclick="switchTab('cust', 'c-tab-recommend')">칵테일 추천 / 메뉴판</button>
+            <button class="tab-btn" onclick="switchTab('cust', 'c-tab-best')">베스트 순위</button>
+        </div>
+
+        <div id="c-tab-recommend" class="cust-tab">
+            <h3>원하는 스타일을 모두 선택해보세요! (다중 선택 가능)</h3>
+            <div class="filter-section">
+                <div>
+                    <div class="filter-title">맛 필터</div>
+                    <div class="checkbox-group" id="f-taste-group"></div>
+                </div>
+                <div style="margin-top:10px;">
+                    <div class="filter-title">도수 필터</div>
+                    <div class="checkbox-group" id="f-alcohol-group"></div>
+                </div>
+                <div style="margin-top:10px;">
+                    <div class="filter-title">기주 필터</div>
+                    <div class="checkbox-group" id="f-base-group"></div>
+                </div>
+                <div style="margin-top:10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <div class="filter-title">탄산 필터</div>
+                        <select id="f-carbo" onchange="renderCustomerMenu()" style="width:100px; margin:0;">
+                            <option value="상관없음">상관없음</option>
+                            <option value="유">유</option>
+                            <option value="무">무</option>
+                        </select>
+                    </div>
+                    <button onclick="resetCustomerFilters()" style="background-color: #e74c3c; padding: 10px 20px; font-size: 14px; margin-top: 15px;">🔄 필터 조건 초기화</button>
+                </div>
+            </div>
+            <div id="customer-menu-list" class="menu-grid"></div>
+        </div>
+
+        <div id="c-tab-best" class="cust-tab" style="display:none;">
+            <h3>📊 우리 매장 인기 베스트 TOP 10</h3>
+            <div id="customer-best-list" class="menu-grid"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const TASTE_OPTIONS = ["단맛", "깔끔한 맛(드라이함)", "새콤, 신맛", "쌉쌀함 (like 자몽)", "부드럽고 묵직함 (크리미함)", "플로럴함", "프루티함", "짬", "스모키함", "스파이시함", "허브맛"];
+    const ALCOHOL_OPTIONS = ["무알코올, 논알코올", "저도수 (1%~10% 미만)", "중도수 (약 10% ~ 20% 중반)", "고도수 (약 25% ~ 40% 이상)"];
+    const BASE_OPTIONS = ["진", "보드카", "럼", "데킬라", "위스키", "브랜디", "리큐르", "와인", "기타 전통주 및 양조주"];
+
+    let currentStore = null; 
+    let currentStoreData = { menus: [], stocks: {}, bests: Array(10).fill("") };
+    
+    let editMode = false;
+    let editMenuId = null;
+    let currentStockFilter = "전체"; 
+    let globalPollingInterval = null; 
+
+    window.onload = function() {
+        initCheckboxGroups();
+    };
+
+    function initCheckboxGroups() {
+        setupCheckboxes('m-taste-group', TASTE_OPTIONS, 'm-taste', false);
+        setupCheckboxes('m-alcohol-group', ALCOHOL_OPTIONS, 'm-alcohol', false);
+        setupCheckboxes('m-base-group', BASE_OPTIONS, 'm-base', false);
+
+        setupCheckboxes('f-taste-group', TASTE_OPTIONS, 'f-taste', true, renderCustomerMenu);
+        setupCheckboxes('f-alcohol-group', ALCOHOL_OPTIONS, 'f-alcohol', true, renderCustomerMenu);
+        setupCheckboxes('f-base-group', BASE_OPTIONS, 'f-base', true, renderCustomerMenu);
+    }
+
+    function setupCheckboxes(containerId, options, nameAttr, isCustomerFilter, changeCallback = null) {
+        const container = document.getElementById(containerId);
+        if(!container) return;
+        container.innerHTML = '';
+        options.forEach((opt, idx) => {
+            const label = document.createElement('label');
+            label.className = 'checkbox-label';
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = nameAttr;
+            checkbox.value = opt;
+
+            checkbox.onchange = function() {
+                if (isCustomerFilter && this.checked) {
+                    const noMatterCb = container.querySelector(`input[value="상관없음"]`);
+                    if(noMatterCb) noMatterCb.checked = false;
+                }
+                if (changeCallback) changeCallback();
+            };
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(opt));
+            container.appendChild(label);
+        });
+
+        if (isCustomerFilter) {
+            const labelNoMatter = document.createElement('label');
+            labelNoMatter.className = 'checkbox-label';
+            
+            const checkboxNoMatter = document.createElement('input');
+            checkboxNoMatter.type = 'checkbox';
+            checkboxNoMatter.name = nameAttr;
+            checkboxNoMatter.value = '상관없음';
+            checkboxNoMatter.checked = false; 
+
+            checkboxNoMatter.onchange = function() {
+                if (this.checked) {
+                    document.querySelectorAll(`input[name="${nameAttr}"]:not([value="상관없음"])`).forEach(cb => cb.checked = false);
+                }
+                if (changeCallback) changeCallback();
+            };
+
+            labelNoMatter.appendChild(checkboxNoMatter);
+            labelNoMatter.appendChild(document.createTextNode('상관없음'));
+            container.appendChild(labelNoMatter);
+        }
+    }
+
+    function getCheckedValues(name) {
+        return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map(cb => cb.value);
+    }
+
+    function setCheckedValues(name, values) {
+        if(!values) return;
+        const vals = Array.isArray(values) ? values : [values];
+        document.querySelectorAll(`input[name="${name}"]`).forEach(cb => {
+            cb.checked = vals.includes(cb.value);
+        });
+    }
+
+    function switchPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+    }
+
+    async function syncStoreDataFromServer() {
+        if (!currentStore) return;
+        try {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ storeName: currentStore, password: currentStoreData.password })
+            });
+            const result = await response.json();
+            if(result.success) {
+                currentStoreData = result.storeData; 
+            }
+        } catch (error) {
+            console.error("데이터 실시간 동기화 실패:", error);
+        }
+    }
+
+    function refreshCurrentActiveViews() {
+        renderOwnerMenus();
+        renderCustomerMenu();
+        renderCustomerBest();
+
+        const activeOwnerTab = document.querySelector('.owner-tab[style*="display: block"]');
+        if (activeOwnerTab) {
+            const tabId = activeOwnerTab.id;
+            if(tabId === 'o-tab-stock') renderStock();
+            if(tabId === 'o-tab-best') renderBestSettings();
+        }
+    }
+
+    async function switchTab(mode, tabId) {
+        document.querySelectorAll('.' + mode + '-tab').forEach(t => t.style.display = 'none');
+        document.getElementById(tabId).style.display = 'block';
+        
+        const btnContainer = document.getElementById(tabId).parentNode;
+        btnContainer.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        if (event && event.target) event.target.classList.add('active');
+
+        if (document.activeElement && document.activeElement.classList.contains('stock-count-input')) {
+            return; 
+        }
+
+        await syncStoreDataFromServer();
+        refreshCurrentActiveViews();
+    }
+
+    function switchStockCategory(category) {
+        currentStockFilter = category;
+        document.querySelectorAll('.stock-sub-btn').forEach(btn => {
+            if(btn.innerText.includes(category) || (category === '전체' && btn.innerText === '전체보기')) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+        renderStock();
+    }
+
+    function startRealtimePollingEngine() {
+        stopRealtimePollingEngine(); 
+        globalPollingInterval = setInterval(async () => {
+            if (document.activeElement) {
+                const tag = document.activeElement.tagName.toLowerCase();
+                const isInput = document.activeElement.classList.contains('stock-count-input');
+                
+                if (tag === 'select' || isInput) {
+                    return; 
+                }
+            }
+            await syncStoreDataFromServer();
+            refreshCurrentActiveViews(); 
+        }, 1500);
+    }
+
+    function stopRealtimePollingEngine() {
+        if (globalPollingInterval) {
+            clearInterval(globalPollingInterval);
+            globalPollingInterval = null;
+        }
+    }
+
+    function resetCustomerFilters() {
+        document.querySelectorAll('input[name="f-taste"], input[name="f-alcohol"], input[name="f-base"]').forEach(cb => {
+            cb.checked = false;
+        });
+        const carboSelect = document.getElementById('f-carbo');
+        if (carboSelect) carboSelect.value = '상관없음';
+        renderCustomerMenu();
+    }
+
+    function logout() {
+        currentStore = null;
+        currentStoreData = { menus: [], stocks: {}, bests: Array(10).fill("") };
+        cancelEditMode();
+        stopRealtimePollingEngine(); 
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        switchPage('page-gate');
+    }
+
+    async function loginOwner() {
+        const name = document.getElementById('owner-store-name').value.trim();
+        const pw = document.getElementById('owner-store-pw').value.trim();
+        if(!name || !pw) return alert('매장명과 비밀번호를 모두 입력해주세요.');
+
+        try {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ storeName: name, password: pw })
+            });
+            const result = await response.json();
+
+            if(result.success) {
+                currentStore = name;
+                currentStoreData = result.storeData;
+                document.getElementById('owner-title').innerText = `🏢 ${currentStore} 관리 모드`;
+                
+                refreshCurrentActiveViews();
+                startRealtimePollingEngine(); 
+                switchPage('page-owner-main');
+            } else {
+                alert(result.message);
+            }
+        } catch (error) {
+            console.error('Login Error:', error);
+            alert('서버 연결 오류가 발생했습니다.');
+        }
+    }
+
+    async function loginCustomer() {
+        const name = document.getElementById('cust-store-name').value.trim();
+        const pw = document.getElementById('cust-store-pw').value.trim();
+        if(!name || !pw) return alert('매장명과 비밀번호를 정확히 입력해주세요.');
+
+        try {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ storeName: name, password: pw })
+            });
+            const result = await response.json();
+
+            if(result.success) {
+                currentStore = name;
+                currentStoreData = result.storeData;
+                document.getElementById('customer-title').innerText = `🍸 ${currentStore} 에 오신 것을 환영합니다!`;
+                
+                resetCustomerFilters();
+                startRealtimePollingEngine(); 
+                switchPage('page-customer-main');
+            } else {
+                alert('등록되지 않은 매장이거나 비밀번호가 올바르지 않습니다.');
+            }
+        } catch (error) {
+            console.error('Customer Login Error:', error);
+            alert('서버 연결 실패');
+        }
+    }
+
+    function handleSubmitMenu() {
+        if(editMode) {
+            updateMenu();
+        } else {
+            addMenu();
+        }
+    }
+
+    async function addMenu() {
+        const name = document.getElementById('m-name').value.trim();
+        const taste = getCheckedValues('m-taste');
+        const alcohol = getCheckedValues('m-alcohol');
+        const base = getCheckedValues('m-base');
+        const carbo = document.getElementById('m-carbo').value;
+        const ingredients = document.getElementById('m-recipe-ingredients').value.split(',').map(i => i.trim()).filter(i => i);
+        const detail = document.getElementById('m-recipe-detail').value.trim();
+
+        if(!name || !detail) return alert('메뉴 이름과 만드는 법 레시피를 기입해 주세요.');
+        if(taste.length === 0 || alcohol.length === 0 || base.length === 0) {
+            return alert('맛, 도수, 기주를 최소 한 개 이상 선택해주세요.');
+        }
+
+        const newMenu = { id: Date.now(), name, taste, alcohol, carbo, base, ingredients, detail, isSignature: false };
+
+        try {
+            const response = await fetch('/api/menu', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ storeName: currentStore, menu: newMenu })
+            });
+            const result = await response.json();
+
+            if(result.success) {
+                currentStoreData.menus.push(newMenu);
+                alert('메뉴가 성공적으로 추가되었습니다.');
+                clearMenuForm();
+                
+                refreshCurrentActiveViews();
+            }
+        } catch (error) {
+            console.error('Add Menu Error:', error);
+            alert('메뉴 추가를 실패했습니다.');
+        }
+    }
+
+    function startEditMenu(id) {
+        const menu = currentStoreData.menus.find(m => m.id === id);
+        if(!menu) return alert('해당 메뉴를 찾을 수 없습니다.');
+
+        editMode = true;
+        editMenuId = id;
+
+        document.getElementById('form-action-title').innerText = `✏️ [${menu.name}] 메뉴 수정 중...`;
+        document.getElementById('btn-submit-menu').innerText = '수정 완료하기';
+        document.getElementById('btn-submit-menu').style.backgroundColor = '#e67e22';
+        document.getElementById('btn-cancel-edit').style.display = 'inline-block';
+        document.getElementById('m-name').value = menu.name;
+        document.getElementById('m-carbo').value = menu.carbo;
+        document.getElementById('m-recipe-ingredients').value = menu.ingredients.join(', ');
+        document.getElementById('m-recipe-detail').value = menu.detail;
+
+        setCheckedValues('m-taste', menu.taste);
+        setCheckedValues('m-alcohol', menu.alcohol);
+        setCheckedValues('m-base', menu.base);
+
+        document.getElementById('form-action-title').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function updateMenu() {
+        const name = document.getElementById('m-name').value.trim();
+        const taste = getCheckedValues('m-taste');
+        const alcohol = getCheckedValues('m-alcohol');
+        const base = getCheckedValues('m-base');
+        const carbo = document.getElementById('m-carbo').value;
+        const ingredients = document.getElementById('m-recipe-ingredients').value.split(',').map(i => i.trim()).filter(i => i);
+        const detail = document.getElementById('m-recipe-detail').value.trim();
+
+        if(!name || !detail) return alert('메뉴 이름과 만드는 법을 입력해주세요.');
+
+        try {
+            const response = await fetch('/api/menu/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storeName: currentStore,
+                    menuId: editMenuId,
+                    updatedData: { name, taste, alcohol, base, carbo, ingredients, detail }
+                })
+            });
+            const result = await response.json();
+
+            if(result.success) {
+                const index = currentStoreData.menus.findIndex(m => m.id === editMenuId);
+                if(index !== -1) {
+                    currentStoreData.menus[index] = { ...currentStoreData.menus[index], name, taste, alcohol, base, carbo, ingredients, detail };
+                }
+                alert('메뉴 정보가 성공적으로 수정되었습니다.');
+                cancelEditMode();
+                
+                refreshCurrentActiveViews();
+            } else {
+                alert('수정 실패: ' + result.message);
+            }
+        } catch (error) {
+            console.error('Update Error:', error);
+            alert('서버 연결 오류로 수정을 완료하지 못했습니다.');
+        }
+    }
+
+    function cancelEditMode() {
+        editMode = false;
+        editMenuId = null;
+        document.getElementById('form-action-title').innerText = '새 칵테일 메뉴 추가';
+        document.getElementById('btn-submit-menu').innerText = '메뉴 추가하기';
+        document.getElementById('btn-submit-menu').style.backgroundColor = '#2c3e50';
+        document.getElementById('btn-cancel-edit').style.display = 'none';
+        clearMenuForm();
+    }
+
+    function clearMenuForm() {
+        document.getElementById('m-name').value = '';
+        document.getElementById('m-recipe-ingredients').value = '';
+        document.getElementById('m-recipe-detail').value = '';
+        document.querySelectorAll('input[name="m-taste"], input[name="m-alcohol"], input[name="m-base"]').forEach(cb => cb.checked = false);
+    }
+
+    async function deleteMenu(id) {
+        if(confirm('이 메뉴를 영구히 삭제하시겠습니까?')) {
+            try {
+                const response = await fetch('/api/menu/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ storeName: currentStore, menuId: id })
+                });
+                const result = await response.json();
+
+                if(result.success) {
+                    currentStoreData.menus = currentStoreData.menus.filter(m => m.id !== id);
+                    currentStoreData.bests = currentStoreData.bests.map(b => b === id ? "" : b);
+                    alert('메뉴가 영구 삭제되었습니다.');
+                    if(editMenuId === id) cancelEditMode();
+                    
+                    refreshCurrentActiveViews();
+                } else {
+                    alert('서버 삭제 실패: ' + result.message);
+                }
+            } catch (error) {
+                console.error('Delete Menu Error:', error);
+                alert('서버 연결 오류로 삭제하지 못했습니다.');
+            }
+        }
+    }
+
+    function isMenuSoldOut(menu) {
+        if(!menu || !menu.ingredients || !Array.isArray(menu.ingredients)) return false; 
+        if(!currentStoreData.stocks) return false;
+
+        return menu.ingredients.some(menuIng => {
+            const cleanMenuIng = menuIng.trim().toLowerCase().replace(/\s+/g, '');
+            if (!cleanMenuIng) return false;
+
+            for (let stockKey in currentStoreData.stocks) {
+                const cleanStockKey = stockKey.trim().toLowerCase().replace(/\s+/g, '');
+                
+                if (currentStoreData.stocks[stockKey].soldOut) {
+                    if (cleanMenuIng === cleanStockKey || 
+                        cleanMenuIng.includes(cleanStockKey) || 
+                        cleanStockKey.includes(cleanMenuIng)) {
+                        return true; 
+                    }
+                }
+            }
+            return false;
+        });
+    }
+
+    function renderOwnerMenus() {
+        const container = document.getElementById('owner-menu-list');
+        const sigContainer = document.getElementById('owner-sig-list');
+        if(!container || !sigContainer) return;
+        
+        container.innerHTML = '';
+        sigContainer.innerHTML = '';
+
+        if(!currentStoreData.menus) currentStoreData.menus = [];
+
+        currentStoreData.menus.forEach(m => {
+            const isSoldOut = isMenuSoldOut(m);
+            
+            const tasteBadges = Array.isArray(m.taste) ? m.taste.map(t => `<span class="badge badge-info">${t}</span>`).join('') : `<span class="badge badge-info">${m.taste}</span>`;
+            const alcoholBadges = Array.isArray(m.alcohol) ? m.alcohol.map(a => `<span class="badge badge-info">${a}</span>`).join('') : `<span class="badge badge-info">${m.alcohol}</span>`;
+            const baseBadges = Array.isArray(m.base) ? m.base.map(b => `<span class="badge badge-info">기주: ${b}</span>`).join('') : `<span class="badge badge-info">기주: ${m.base}</span>`;
+
+            const html = `
+                <div class="card" style="${isSoldOut ? 'opacity:0.6;' : ''}">
+                    <h4>${m.name} ${m.isSignature ? '<span class="badge badge-sig">⭐ 시그니처</span>' : ''} ${isSoldOut ? '<span class="badge badge-soldout">품절됨</span>' : ''}</h4>
+                    <div>${tasteBadges}</div>
+                    <div>${alcoholBadges}</div>
+                    <div>${baseBadges}</div>
+                    <div style="position:absolute; right:10px; top:10px; display:flex; gap:5px;">
+                        <button onclick="startEditMenu(${m.id})" style="background:#e67e22; font-size:12px; padding:4px 8px;">수정</button>
+                        <button onclick="deleteMenu(${m.id})" style="background:#e74c3c; font-size:12px; padding:4px 8px;">삭제</button>
+                    </div>
+                </div>`;
+            container.insertAdjacentHTML('beforeend', html);
+            
+            const sigHtml = `
+                <div class="card">
+                    <label style="display:block; cursor:pointer;">
+                        <input type="checkbox" ${m.isSignature ? 'checked' : ''} onchange="toggleSignature(${m.id})"> 
+                        <strong>${m.name}</strong>을(를) 매장 대표 시그니처로 지정
+                    </label>
+                </div>`;
+            sigContainer.insertAdjacentHTML('beforeend', sigHtml);
+        });
+    }
+
+    async function saveStocksToServer() {
+        try {
+            const response = await fetch('/api/stock/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storeName: currentStore,
+                    stocks: currentStoreData.stocks
+                })
+            });
+            const result = await response.json();
+            if(!result.success) console.error("재고 서버 저장 실패:", result.message);
+        } catch (error) {
+            console.error("재고 통신 에러:", error);
+        }
+    }
+
+    async function addStock() {
+        const category = document.getElementById('s-category').value;
+        const name = document.getElementById('s-name').value.trim();
+        const count = parseInt(document.getElementById('s-count').value) || 0;
+        if(!name) return alert('부재료 명을 적어주세요.');
+
+        if(!currentStoreData.stocks) currentStoreData.stocks = {};
+        
+        currentStoreData.stocks[name] = { 
+            category: category, 
+            count: Math.max(0, count), 
+            soldOut: count <= 0 
+        };
+        
+        await saveStocksToServer();
+        renderStock();
+        
+        document.getElementById('s-name').value = '';
+        document.getElementById('s-count').value = 0;
+    }
+
+    async function changeStockCount(name, delta) {
+        currentStoreData.stocks[name].count = Math.max(0, currentStoreData.stocks[name].count + delta);
+        currentStoreData.stocks[name].soldOut = (currentStoreData.stocks[name].count === 0);
+        
+        await saveStocksToServer();
+        refreshCurrentActiveViews();
+    }
+
+    async function handleStockCountInput(name, value) {
+        let count = parseInt(value);
+        if (isNaN(count) || count < 0) count = 0;
+
+        currentStoreData.stocks[name].count = count;
+        currentStoreData.stocks[name].soldOut = (count === 0);
+
+        await saveStocksToServer();
+        renderCustomerMenu();
+    }
+
+    async function toggleSoldOut(name) {
+        currentStoreData.stocks[name].soldOut = !currentStoreData.stocks[name].soldOut;
+        
+        if (currentStoreData.stocks[name].soldOut) {
+            currentStoreData.stocks[name].count = 0; 
+        } else if (currentStoreData.stocks[name].count === 0) {
+            currentStoreData.stocks[name].count = 1; 
+        }
+
+        await saveStocksToServer();
+        refreshCurrentActiveViews();
+    }
+
+    async function deleteStock(name) {
+        if(confirm(`[${name}] 재료를 재고 목록에서 영구히 삭제하시겠습니까?`)) {
+            delete currentStoreData.stocks[name];
+            await saveStocksToServer();
+            refreshCurrentActiveViews();
+        }
+    }
+
+    function renderStock() {
+        const tbody = document.getElementById('owner-stock-list');
+        if(!tbody) return;
+        
+        let activeKey = null;
+        if (document.activeElement && document.activeElement.classList.contains('stock-count-input')) {
+            activeKey = document.activeElement.getAttribute('data-name');
+        }
+
+        tbody.innerHTML = '';
+
+        for(let key in currentStoreData.stocks) {
+            const s = currentStoreData.stocks[key];
+            const itemCategory = s.category || "이외";
+
+            if(currentStockFilter !== "전체" && itemCategory !== currentStockFilter) continue;
+
+            let categoryBadge = '';
+            if(itemCategory === '술') categoryBadge = '<span class="badge" style="background:#9b59b6;">🍾 술</span>';
+            if(itemCategory === '과일') categoryBadge = '<span class="badge" style="background:#2ecc71;">🍋 과일</span>';
+            if(itemCategory === '이외') categoryBadge = '<span class="badge" style="background:#95a5a6;">📦 이외</span>';
+
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid #ddd';
+
+            tr.innerHTML = `
+                <td style="padding:10px;">${categoryBadge}</td>
+                <td style="padding:10px;"><strong>${key}</strong></td>
+                <td style="padding:10px; display: flex; align-items: center; border: none; padding-top: 13px;">
+                    <button onclick="changeStockCount('${key}', -1)" style="padding: 4px 10px;">-</button>
+                    <input type="number" 
+                           class="stock-count-input" 
+                           data-name="${key}" 
+                           value="${s.count}" 
+                           min="0"
+                           oninput="handleStockCountInput('${key}', this.value)"
+                           onchange="renderStock()">
+                    <button onclick="changeStockCount('${key}', 1)" style="padding: 4px 10px;">+</button>
+                </td>
+                <td style="padding:10px; text-align: center;">
+                    <button onclick="toggleSoldOut('${key}')" style="background:${s.soldOut ? '#7f8c8d':'#e67e22'}; font-size:12px; padding:5px 10px; margin-right: 5px;">
+                        ${s.soldOut ? '품절 해제' : '품절시키기'}
+                    </button>
+                    <button onclick="deleteStock('${key}')" style="background:#e74c3c; font-size:12px; padding:5px 10px;">
+                        삭제
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        }
+
+        if (activeKey) {
+            const inputToFocus = tbody.querySelector(`input[data-name="${activeKey}"]`);
+            if (inputToFocus) {
+                inputToFocus.focus();
+                const val = inputToFocus.value;
+                inputToFocus.value = '';
+                inputToFocus.value = val;
+            }
+        }
+    }
+
+    async function toggleSignature(id) {
+        const menu = currentStoreData.menus.find(m => m.id === id);
+        if(!menu) return;
+        
+        menu.isSignature = !menu.isSignature;
+
+        try {
+            const response = await fetch('/api/menu/signature', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storeName: currentStore,
+                    menuId: id,
+                    isSignature: menu.isSignature
+                })
+            });
+            const result = await response.json();
+            if(result.success) {
+                renderCustomerMenu();
+            } else {
+                console.error("시그니처 서버 저장 실패:", result.message);
+            }
+        } catch (error) {
+            console.error("시그니처 저장 오류:", error);
+        }
+    }
+
+    function renderBestSettings() {
+        const container = document.getElementById('owner-best-container');
+        if(!container) return;
+        container.innerHTML = '';
+
+        for(let i=0; i<10; i++) {
+            let selectOptions = `<option value="">-- 선택 없음 --</option>`;
+            currentStoreData.menus.forEach(m => {
+                selectOptions += `<option value="${m.id}" ${currentStoreData.bests[i] == m.id ? 'selected' : ''}>${m.name}</option>`;
+            });
+
+            const div = `
+                <div style="margin-bottom:8px;">
+                    <strong style="width:50px; display:inline-block;">${i+1} 위 :</strong>
+                    <select onchange="setBestRank(${i}, this.value)" style="width:250px;">${selectOptions}</select>
+                </div>`;
+            container.insertAdjacentHTML('beforeend', div);
+        }
+    }
+
+    async function setBestRank(index, menuId) {
+        currentStoreData.bests[index] = menuId ? parseInt(menuId) : "";
+        try {
+            const response = await fetch('/api/best/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storeName: currentStore,
+                    bests: currentStoreData.bests
+                })
+            });
+            const result = await response.json();
+            if (result.success) {
+                renderCustomerBest();
+            } else {
+                console.error('순위 자동 저장 실패:', result.message);
+            }
+        } catch (error) {
+            console.error('순위 저장 중 서버 통신 에러:', error);
+        }
+    }
+
+    function searchRecipe() {
+        const query = document.getElementById('recipe-search').value.toLowerCase().trim();
+        const resultContainer = document.getElementById('owner-recipe-results');
+        if(!resultContainer) return;
+        resultContainer.innerHTML = '';
+
+        if(!query) return;
+
+        currentStoreData.menus.forEach(m => {
+            if(m.name.toLowerCase().includes(query)) {
+                const html = `
+                    <div class="card" style="cursor:pointer; background:#eef9ff;" onclick="alert('🍹 [${m.name}] 상세 레시피\\n\\n필수부재료: ${m.ingredients.join(', ')}\\n\\n조리법:\\n${m.detail}')">
+                        <h4>🔍 ${m.name} <span style="font-size:11px; color:#999;">(클릭 시 레시피 팝업)</span></h4>
+                        <div class="recipe-box"><strong>부재료:</strong> ${m.ingredients.join(', ') || '없음'}<br><strong>조리법:</strong> ${m.detail}</div>
+                    </div>`;
+                resultContainer.insertAdjacentHTML('beforeend', html);
+            }
+        });
+    }
+
+    function renderCustomerMenu() {
+        const container = document.getElementById('customer-menu-list');
+        if(!container) return;
+        container.innerHTML = '';
+
+        const selectedTastes = getCheckedValues('f-taste');
+        const selectedAlcohols = getCheckedValues('f-alcohol');
+        const selectedBases = getCheckedValues('f-base');
+        const fCarbo = document.getElementById('f-carbo').value;
+        const isTasteIgnored = selectedTastes.includes('상관없음') || selectedTastes.length === 0;
+        const isAlcoholIgnored = selectedAlcohols.includes('상관없음') || selectedAlcohols.length === 0;
+        const isBaseIgnored = selectedBases.includes('상관없음') || selectedBases.length === 0;
+
+        let displayMenus = [...currentStoreData.menus];
+        displayMenus.sort((a, b) => (b.isSignature ? 1 : 0) - (a.isSignature ? 1 : 0));
+
+        displayMenus.forEach(m => {
+            const mTastes = Array.isArray(m.taste) ? m.taste : [m.taste];
+            const mAlcohols = Array.isArray(m.alcohol) ? m.alcohol : [m.alcohol];
+            const mBases = Array.isArray(m.base) ? m.base : [m.base];
+
+            if(!isTasteIgnored && !selectedTastes.some(t => mTastes.includes(t))) return;
+            if(!isAlcoholIgnored && !selectedAlcohols.some(a => mAlcohols.includes(a))) return;
+            if(!isBaseIgnored && !selectedBases.some(b => mBases.includes(b))) return;
+            if(fCarbo !== '상관없음' && m.carbo !== fCarbo) return;
+
+            const isSoldOut = isMenuSoldOut(m);
+
+            const tasteBadges = mTastes.map(t => `<span class="badge" style="background:#7f8c8d;">${t}</span>`).join('');
+            const alcoholBadges = mAlcohols.map(a => `<span class="badge" style="background:#9b59b6;">${a}</span>`).join('');
+            const baseBadges = mBases.map(b => `<span class="badge" style="background:#34495e;">기주: ${b}</span>`).join('');
+
+            const html = `
+                <div class="card" style="${isSoldOut ? 'background:#f2f2f2; color:#bbb;' : ''}">
+                    <h3>
+                        ${m.isSignature ? '<span class="badge badge-sig">✨ Signature</span> ' : ''} 
+                        ${m.name}
+                    </h3>
+                    <div>
+                        ${tasteBadges}
+                        ${alcoholBadges}
+                        ${baseBadges}
+                        <span class="badge" style="background:#16a085;">탄산: ${m.carbo}</span>
+                    </div>
+                    <p style="font-size:13px; margin-top:10px; color:#666;">주요 재료: ${m.ingredients.join(', ') || '기본 기주'}</p>
+                    ${isSoldOut ? '<div style="color:red; font-weight:bold; margin-top:10px;">⚠️ SOLD OUT</div>' : ''}
+                </div>`;
+            container.insertAdjacentHTML('beforeend', html);
+        });
+
+        if(container.innerHTML === '') {
+            container.innerHTML = '<p style="padding:20px; grid-column:span 3; text-align:center; color:#999;">조건에 부합하는 제공 가능한 칵테일 메뉴가 없습니다.</p>';
+        }
+    }
+
+    function renderCustomerBest() {
+        const container = document.getElementById('customer-best-list');
+        if(!container) return;
+        container.innerHTML = '';
+
+        let count = 0;
+        if(!currentStoreData.bests) currentStoreData.bests = Array(10).fill("");
+
+        currentStoreData.bests.forEach((menuId, idx) => {
+            if(!menuId) return;
+            const m = currentStoreData.menus.find(item => item.id === menuId);
+            if(m) {
+                count++;
+                const isSoldOut = isMenuSoldOut(m);
+                const mTastes = Array.isArray(m.taste) ? m.taste.join(', ') : m.taste;
+                const mAlcohols = Array.isArray(m.alcohol) ? m.alcohol.join(', ') : m.alcohol;
+                const mBases = Array.isArray(m.base) ? m.base.join(', ') : m.base;
+
+                const html = `
+                    <div class="card" style="border-left: 5px solid #e74c3c; ${isSoldOut ? 'opacity:0.5;' : ''}">
+                        <h3 style="margin:0;"><span style="color:#e74c3c; font-size:24px; margin-right:10px;">${idx+1}위</span> ${m.name}</h3>
+                        <p style="margin:5px 0 0 0; font-size:13px; color:#666;">${mTastes} | ${mAlcohols} | 기주: ${mBases} ${isSoldOut ? '(품절)' : ''}</p>
+                    </div>`;
+                container.insertAdjacentHTML('beforeend', html);
+            }
+        });
+
+        if(count === 0) {
+            container.innerHTML = '<p style="padding:20px; color:#aa9999;">현재 매장에서 등록한 실시간 인기 순위가 없습니다.</p>';
+        }
+    }
+</script>
+</body>
+</html>
